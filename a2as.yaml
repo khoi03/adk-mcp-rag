@@ -1,0 +1,160 @@
+manifest:
+  version: "0.1.3"
+  schema: https://a2as.org/cert/schema
+  subject:
+    name: khoi03/adk-mcp-rag
+    source: https://github.com/khoi03/adk-mcp-rag
+    branch: main
+    commit: "7ac31743"
+    scope: [agents/agent.py, agents/tools/__init__.py, agents/tools/mcp_tools.py, agents/tools/prompts.py, main.py]
+  issued:
+    by: A2AS.org
+    at: '2026-02-11T16:37:41Z'
+    url: https://a2as.org/certified/agents/khoi03/adk-mcp-rag
+  signatures:
+    digest: sha256:-40hW2h3L2cfodk1YaM8CWPUH9tN7Za3fwn36Uy0jQQ
+    key: ed25519:i5sy-Dteu2XWo5MNEhT61dVqqB_g25ZTKR8xgO-mArM
+    sig: ed25519:Q15c2B0V9BzebBTrdE7H8ikQTHWm8mVW_HwhITtUoE21xKrW4s12RsjcB5V_N2SlU90HBIITszVOFjDvFp9xDQ
+
+agents:
+  root_agent.0:
+    type: instance
+    models: [gemini-2.0-flash]
+    tools: [toolset]
+    mcp: [toolset.0]
+    params:
+      name: ask_rag_agent
+      instruction: self.prompt_configs[ask_rag_agent][instruction_prompt]
+      generate_content_config:
+        class: GenerateContentConfig
+        temperature: "0.2"
+      function: get_rag_agent_async
+      instance: root_agent
+  root_agent.1:
+    type: instance
+    models: [gemini-2.0-flash]
+    tools: [toolset.1]
+    mcp: [toolset.1]
+    params:
+      name: ask_rag_agent
+      instruction: self.prompt_configs[ask_rag_agent][instruction_prompt]
+      generate_content_config:
+        class: GenerateContentConfig
+        temperature: "0.2"
+      function: get_rag_agent
+      instance: root_agent
+
+models:
+  gemini-2.0-flash:
+    type: literal
+    agents: [root_agent.0, root_agent.1]
+
+tools:
+  toolset:
+    type: mcp
+    agents: [root_agent.0]
+    params:
+      class: MCPToolset
+      mcp_server: toolset
+  toolset.1:
+    type: mcp
+    agents: [root_agent.1]
+    params:
+      class: MCPToolset
+      mcp_server: toolset.1
+
+mcp:
+  toolset.0:
+    type: network
+    url: sse_url
+    agents: [root_agent, root_agent.0]
+    params:
+      class: MCPToolset
+      connection_type: SseConnectionParams
+      tool_filter: [qdrant-find]
+      instance: toolset
+  toolset.1:
+    type: network
+    url: sse_url
+    agents: [root_agent.1]
+    params:
+      class: MCPToolset
+      connection_type: SseConnectionParams
+      tool_filter: [qdrant-find]
+
+imports:
+  Agents: agent.Agents
+  Any: typing.Any
+  asyncio: asyncio
+  BaseModel: pydantic.BaseModel
+  Dict: typing.Dict
+  Fore: colorama.Fore
+  InMemoryArtifactService: google.adk.artifacts.in_memory_artifact_service.InMemoryArtifactService
+  InMemorySessionService: google.adk.sessions.InMemorySessionService
+  LiteLlm: google.adk.models.lite_llm.LiteLlm
+  LlmAgent: google.adk.agents.llm_agent.LlmAgent
+  load_dotenv: dotenv.load_dotenv
+  MCPTools: tools.MCPTools
+  MCPToolset: google.adk.tools.mcp_tool.mcp_toolset.MCPToolset
+  os: os
+  PromptLoader: tools.PromptLoader
+  RunConfig: google.adk.agents.run_config.RunConfig
+  Runner: google.adk.runners.Runner
+  SseConnectionParams: google.adk.tools.mcp_tool.mcp_toolset.SseConnectionParams
+  SseServerParams: google.adk.tools.mcp_tool.mcp_toolset.SseServerParams
+  StreamingMode: google.adk.agents.run_config.StreamingMode
+  Style: colorama.Style
+  threading: threading
+  ThreadPoolExecutor: concurrent.futures.ThreadPoolExecutor
+  types: google.genai.types
+  yaml: yaml
+
+functions:
+  __init__:
+    type: sync
+    module: agents.agent
+    args: [self]
+  _load_base_config:
+    type: sync
+    module: agents.tools.prompts
+    args: [self]
+    params:
+      returns: Dict
+  _mcp_thread_main:
+    type: sync
+    module: agents.tools.mcp_tools
+    args: [self, sse_url]
+  async_main:
+    type: async
+    module: main
+  get_rag_agent:
+    type: sync
+    module: agents.agent
+    args: [self]
+  get_rag_agent_async:
+    type: async
+    module: agents.agent
+    args: [self]
+  get_tool:
+    type: sync
+    module: agents.agent
+    args: [self]
+  get_tool_async:
+    type: async
+    module: agents.agent
+    args: [self]
+  get_tools:
+    type: sync
+    module: agents.tools.mcp_tools
+    args: [self, sse_url]
+  get_tools_async:
+    type: async
+    module: agents.tools.mcp_tools
+    args: [self, sse_url]
+
+variables:
+  QRANT_MCP_SSE:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [./docker/.env]
